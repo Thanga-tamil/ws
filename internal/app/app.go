@@ -1,16 +1,16 @@
 package app
 
 import (
-	"context"
-	"encoding/json"
-	"sync"
 	"fmt"
 	"net/http"
-	cors "ws/internal/middleware"
+	"context"
+	"encoding/json"
+	"github.com/gorilla/websocket"
 
 	"ws/internal/config"
-
-	"github.com/gorilla/websocket"
+	"ws/internal/service"
+	"ws/session"
+	cors "ws/internal/middleware"
 )
 
 var upgrader = websocket.Upgrader{
@@ -31,7 +31,6 @@ const(
 )
 
 func Run(){
-
 	mux := http.NewServeMux()
 
 	handleWS(mux)
@@ -41,34 +40,15 @@ func Run(){
 	if err != nil {
 		panic("Err while listen: " + err.Error()) 
 	}
-
 }
-
-var (
-    Session = make(map[string]*websocket.Conn)
-    mu      sync.RWMutex
-)
 
 type Closer struct {
 	Type 	string `json:"type"`
 	UserId 	string `json:"id"`
 }
 
-type ReadMsg struct {
-	FromUserId  string `json:"FromUserId"`
-	ToUserId 	string `json:"toUser"`
-	Message 	string `json:"message"`
-	MsgId		string `json:"messageId"`
-}
-type WriteMsg struct {
-	FromUserId  string `json:"FromUserId"`
-	ToUserId 	string `json:"toUser"`
-	Message 	string `json:"message"`
-	MsgId		string `json:"messageId"`
-}
 
 func handleWS(mux *http.ServeMux){
-
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		conn, err := upgrader.Upgrade(w, r, nil)
 
@@ -78,16 +58,16 @@ func handleWS(mux *http.ServeMux){
 
 		id := r.URL.Query().Get("userId")
 		fmt.Println("new connection: ", conn.RemoteAddr())
-		mu.Lock()
+		session.Mu.Lock()
 
-		Session[id] = conn
+		session.Session[id] = conn
 
-		keys := make([]string, 0, len(Session))
-		for k := range Session {
+		keys := make([]string, 0, len(session.Session))
+		for k := range session.Session {
 			keys = append(keys, k)
 		}
 
-		mu.Unlock()
+		session.Mu.Unlock()
 		
 		fmt.Println("keys: ", keys)
 		data, err := json.Marshal(keys)
@@ -98,7 +78,7 @@ func handleWS(mux *http.ServeMux){
 		buf := []byte(data)
 		fmt.Printf("buf: %s\n", string(buf))
 
-		Session[id] = conn
+		session.Session[id] = conn
 
 		fmt.Println("sessionId: ", id)
 
@@ -117,7 +97,7 @@ func handleWS(mux *http.ServeMux){
 				// close signal received from a connection
 				// stop the routine 
 				return 
-			} else if isMessage(msg){
+			} else if service.IsMessage(msg){
 				// send ack for every message packets
 				if err = conn.WriteMessage(websocket.TextMessage, []byte("ACK")); err != nil {
 					fmt.Printf("Err sending ACK to conn: %s .. %s\n", conn.RemoteAddr(), err.Error())
@@ -127,11 +107,9 @@ func handleWS(mux *http.ServeMux){
 			fmt.Printf("%s client sent: %s\n", conn.RemoteAddr(), string(msg))
 		}
 	})
-
 }
 
 func isClosing(conn *websocket.Conn, msg []byte) bool{
-
 	var c Closer
 	err := json.Unmarshal(msg, &c)
 
@@ -139,32 +117,9 @@ func isClosing(conn *websocket.Conn, msg []byte) bool{
 		fmt.Println("Err while Unmarshal: ", err.Error()); return false
 	} else if c.Type == "close" {
 		conn.Close(); fmt.Printf("%s conn closed\n", conn.RemoteAddr())
-		delete(Session, c.UserId); return true
+		delete(session.Session, c.UserId); return true
 	} else {
 		return false
 	}
-
 }
 
-func isMessage(msg []byte) bool {
-
-	var m ReadMsg
-	if err := json.Unmarshal(msg, &m); err != nil {
-		fmt.Println("Err while Unmarshal: ", err.Error()); return false
-	}
-	fmt.Println("message pkt: ", m)
-
-	// Write message back to browser
-	data := WriteMsg{FromUserId: m.FromUserId, ToUserId: m.ToUserId, MsgId: m.MsgId, Message: m.Message}
-
-	buf, err := json.Marshal(data)
-	if err != nil {
-		fmt.Println("Err while Marshal: ", err.Error())
-	}
-	
-	if err := Session[m.ToUserId].WriteMessage(websocket.TextMessage, buf); err != nil {
-		fmt.Println("Err while s2c: ", err.Error())
-	}
-
-	return true
-}
