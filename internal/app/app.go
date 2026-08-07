@@ -53,7 +53,15 @@ type Closer struct {
 	Type 	string `json:"type"`
 	UserId 	string `json:"id"`
 }
-type Message struct {
+
+type ReadMsg struct {
+	FromUserId  string `json:"FromUserId"`
+	ToUserId 	string `json:"toUser"`
+	Message 	string `json:"message"`
+	MsgId		string `json:"messageId"`
+}
+type WriteMsg struct {
+	FromUserId  string `json:"FromUserId"`
 	ToUserId 	string `json:"toUser"`
 	Message 	string `json:"message"`
 	MsgId		string `json:"messageId"`
@@ -110,7 +118,10 @@ func handleWS(mux *http.ServeMux){
 				// stop the routine 
 				return 
 			} else if isMessage(msg){
-
+				// send ack for every message packets
+				if err = conn.WriteMessage(websocket.TextMessage, []byte("ACK")); err != nil {
+					fmt.Printf("Err sending ACK to conn: %s .. %s\n", conn.RemoteAddr(), err.Error())
+				}
 			}
 
 			fmt.Printf("%s client sent: %s\n", conn.RemoteAddr(), string(msg))
@@ -137,15 +148,21 @@ func isClosing(conn *websocket.Conn, msg []byte) bool{
 
 func isMessage(msg []byte) bool {
 
-	var m Message
+	var m ReadMsg
 	if err := json.Unmarshal(msg, &m); err != nil {
 		fmt.Println("Err while Unmarshal: ", err.Error()); return false
 	}
 	fmt.Println("message pkt: ", m)
 
 	// Write message back to browser
-	err := Session[m.ToUserId].WriteMessage(websocket.TextMessage, []byte(m.Message))
+	data := WriteMsg{FromUserId: m.FromUserId, ToUserId: m.ToUserId, MsgId: m.MsgId, Message: m.Message}
+
+	buf, err := json.Marshal(data)
 	if err != nil {
+		fmt.Println("Err while Marshal: ", err.Error())
+	}
+	
+	if err := Session[m.ToUserId].WriteMessage(websocket.TextMessage, buf); err != nil {
 		fmt.Println("Err while s2c: ", err.Error())
 	}
 
