@@ -5,16 +5,22 @@ import (
 	"net/http"
 
 	"github.com/gorilla/websocket"
+	cors "ws/internal/middleware"
 )
 
 var upgrader = websocket.Upgrader{
     ReadBufferSize:  1024,
     WriteBufferSize: 1024,
+    CheckOrigin: func(r *http.Request) bool {
+        return true
+    },
 }
 
 func main(){
 
-	http.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+	mux := http.NewServeMux()
+
+	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		conn, err := upgrader.Upgrade(w, r, nil)
 		if err != nil {
 			panic(fmt.Errorf("Error while upgrading http to websocket: %s", err.Error())) 
@@ -37,7 +43,9 @@ func main(){
 		}
 	})
 
-	err := http.ListenAndServe(":8080", nil)
+	handler := cors.Cors(mux)
+
+	err := http.ListenAndServe("localhost:8080", handler)
 	if err != nil {
 		panic("Err while listen: " + err.Error()) 
 	}
