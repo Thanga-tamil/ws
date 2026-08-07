@@ -27,7 +27,7 @@ func App(){
 }
 
 const(
-	Addr = "localhost:8080"
+	Addr = "0.0.0.0:8080"
 )
 
 func Run(){
