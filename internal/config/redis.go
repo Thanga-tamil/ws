@@ -8,9 +8,7 @@ import (
 
 var GoRedis *redis.Client
 
-
 func NewRedis() {
-
 	GoRedis = redis.NewClient(&redis.Options{
 		Addr:     "localhost:6379",
 		Password: "", // no password
@@ -19,5 +17,4 @@ func NewRedis() {
 	})
 
 	fmt.Println("Redis connected successfully")
-	
 }

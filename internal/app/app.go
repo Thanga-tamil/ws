@@ -2,14 +2,14 @@ package app
 
 import (
 	"fmt"
-	"net/http"
 	"context"
+	"net/http"
 	"encoding/json"
 	"github.com/gorilla/websocket"
 
+	"ws/session"
 	"ws/internal/config"
 	"ws/internal/service"
-	"ws/session"
 	cors "ws/internal/middleware"
 )
 
@@ -31,13 +31,9 @@ const(
 )
 
 func Run(){
-	mux := http.NewServeMux()
+	mux := http.NewServeMux(); handleWS(mux)
 
-	handleWS(mux)
-
-	err := http.ListenAndServe(Addr, cors.Cors(mux))
-
-	if err != nil {
+	if err := http.ListenAndServe(Addr, cors.Cors(mux)); err != nil {
 		panic("Err while listen: " + err.Error()) 
 	}
 }
@@ -56,36 +52,9 @@ func handleWS(mux *http.ServeMux){
 			panic(fmt.Errorf("Error while upgrading http to websocket: %s", err.Error())) 
 		}
 
-		id := r.URL.Query().Get("userId")
-		fmt.Println("new connection: ", conn.RemoteAddr())
-		session.Mu.Lock()
+		fmt.Println("new conn: ", conn.RemoteAddr())
 
-		session.Session[id] = conn
-
-		keys := make([]string, 0, len(session.Session))
-		for k := range session.Session {
-			keys = append(keys, k)
-		}
-
-		session.Mu.Unlock()
-		
-		fmt.Println("keys: ", keys)
-		data, err := json.Marshal(keys)
-		if err != nil {
-			panic("Err while Marshal: " + err.Error()) 
-		}
-
-		buf := []byte(data)
-		fmt.Printf("buf: %s\n", string(buf))
-
-		session.Session[id] = conn
-
-		fmt.Println("sessionId: ", id)
-
-		// Write message back to browser
-		if err = conn.WriteMessage(websocket.TextMessage, buf); err != nil {
-			fmt.Printf("Err while streaming to client: %s\n", err.Error())
-		}
+		service.RouteAvailableSessionsToConn(conn, r.URL.Query().Get("userId"))
 
 		for {
 			// Read message from browser
