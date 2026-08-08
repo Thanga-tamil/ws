@@ -7,5 +7,5 @@ import(
 
 var (
     Session = make(map[string]*websocket.Conn)
-    Mu      sync.RWMutex
+    Mu        sync.RWMutex
 )

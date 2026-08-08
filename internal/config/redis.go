@@ -1,7 +1,7 @@
 package config
 
 import (
-	"fmt"
+	log "ws/internal/utils"
 
 	"github.com/redis/go-redis/v9"
 )
@@ -16,5 +16,5 @@ func NewRedis() {
 		Protocol: 2,
 	})
 
-	fmt.Println("Redis connected successfully")
+	log.Info("Redis connected successfully")
 }

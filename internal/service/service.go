@@ -5,6 +5,7 @@ import (
 	"ws/session"
 	"encoding/json"
 
+	log "ws/internal/utils"
 	"github.com/gorilla/websocket"
 )
 
@@ -45,26 +46,26 @@ func RouteAvailableSessionsToConn(conn *websocket.Conn, id string){
 	}
 }
 
-func IsMessage(msg []byte) bool {
+func IsMessage(msg []byte) (string, bool) {
 
 	var m ReadMsg
 	if err := json.Unmarshal(msg, &m); err != nil {
-		fmt.Println("Err while Unmarshal: ", err.Error()); return false
+		log.Info("Err while Unmarshal: ", err.Error()); return "", false
 	}
-	fmt.Println("message pkt: ", m)
+	log.Info("message pkt: ", m)
 
 	// Write message back to browser
 	data := WriteMsg{FromUserId: m.FromUserId, ToUserId: m.ToUserId, MsgId: m.MsgId, Message: m.Message}
 
 	buf, err := json.Marshal(data)
 	if err != nil {
-		fmt.Println("Err while Marshal: ", err.Error())
+		log.Info("Err while Marshal: ", err.Error())
 	}
 	
 	if err := session.Session[m.ToUserId].WriteMessage(websocket.TextMessage, buf); err != nil {
-		fmt.Println("Err while s2c: ", err.Error())
+		log.Info("Err while s2c: ", err.Error())
 	}
 
-	return true
+	return m.MsgId, true
 }
 

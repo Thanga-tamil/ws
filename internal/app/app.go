@@ -10,6 +10,7 @@ import (
 	"ws/session"
 	"ws/internal/config"
 	"ws/internal/service"
+	log "ws/internal/utils"
 	cors "ws/internal/middleware"
 )
 
@@ -23,7 +24,10 @@ var upgrader = websocket.Upgrader{
 var ctx = context.Background()
 
 func App(){
+	log.Info("STARTING DEPEND SERVICES FOR GO WEBSOCKET")
 	config.NewRedis()
+	config.NewPostgreSql()
+	log.Info("ALL DEPENDED SERVICES STARTED/CONNECTED SUCCESSFULLY")
 }
 
 const(
@@ -31,11 +35,22 @@ const(
 )
 
 func Run(){
+	log.Info("STARTING WEBSOCKET HANDLER WITH ADDRESS: ", Addr)
+
+	done := make(chan string)
 	mux := http.NewServeMux(); handleWS(mux)
 
-	if err := http.ListenAndServe(Addr, cors.Cors(mux)); err != nil {
-		panic("Err while listen: " + err.Error()) 
-	}
+	go func(arg string){
+		done <- arg
+		if err := http.ListenAndServe(Addr, cors.Cors(mux)); err != nil {
+			panic("Err while listen: " + err.Error()) 
+		} 
+	}("WEBSOCKET STARTED")
+	
+	log.Info(<-done)
+
+	// block the service here
+	<-done
 }
 
 type Closer struct {
@@ -52,7 +67,7 @@ func handleWS(mux *http.ServeMux){
 			panic(fmt.Errorf("Error while upgrading http to websocket: %s", err.Error())) 
 		}
 
-		fmt.Println("new conn: ", conn.RemoteAddr())
+		log.Info("new conn: ", conn.RemoteAddr())
 
 		service.RouteAvailableSessionsToConn(conn, r.URL.Query().Get("userId"))
 
@@ -60,17 +75,22 @@ func handleWS(mux *http.ServeMux){
 			// Read message from browser
 			_, msg, err := conn.ReadMessage()
 			if err != nil {
-				fmt.Println("damn r u the one? ", err.Error())
+				log.Info("damn r u the one? ", err.Error())
 			}
 			if isClosing(conn, msg) { 
 				// close signal received from a connection
 				// stop the routine 
 				return 
-			} else if service.IsMessage(msg){
+			} else if msgId, state := service.IsMessage(msg); state {
 				// send ack for every message packets
-				if err = conn.WriteMessage(websocket.TextMessage, []byte("ACK")); err != nil {
-					fmt.Printf("Err sending ACK to conn: %s .. %s\n", conn.RemoteAddr(), err.Error())
+				ack, err := json.Marshal(map[string]string{"messageId": msgId, "receipt": "ack"})
+				if err != nil {
+					fmt.Printf("Err while Marshal: %s\n", err.Error())
 				}
+				if err = conn.WriteMessage(websocket.TextMessage, []byte(ack)); err != nil {
+					fmt.Printf("Err sending 'ack' to conn: %s .. %s\n", conn.RemoteAddr(), err.Error())
+				}
+
 			}
 
 			fmt.Printf("%s client sent: %s\n", conn.RemoteAddr(), string(msg))
@@ -83,7 +103,7 @@ func isClosing(conn *websocket.Conn, msg []byte) bool{
 	err := json.Unmarshal(msg, &c)
 
 	if err != nil {
-		fmt.Println("Err while Unmarshal: ", err.Error()); return false
+		log.Info("Err while Unmarshal: ", err.Error()); return false
 	} else if c.Type == "close" {
 		conn.Close(); fmt.Printf("%s conn closed\n", conn.RemoteAddr())
 		delete(session.Session, c.UserId); return true
