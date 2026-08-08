@@ -14,17 +14,18 @@ func NewPostgreSql(){
 	URI := fmt.Sprintf("host=%s port=%d " +
 					   "user=%s password=%s " +
 					   "dbname=%s sslmode=disable",
-					   "172.17.0.1", 5432, "postgres", 
+					   "localhost", 5432, "postgres", // 172.17.0.1
 					   "root", "chat")
 
-	Psql, err := sqlx.Open("postgres", URI)
+	db, err := sqlx.Open("postgres", URI)
 	if err != nil {
 		log.Error("Err while opening connection to postgresql: ", err.Error()); panic(err)
 	}
-	if _, err := Psql.Exec("SET SEARCH_PATH TO chat;"); err != nil {
+	if _, err := db.Exec("SET SEARCH_PATH TO chat;"); err != nil {
 		log.Error("Err while setting SEARCH_PATH in postgresql: ", err.Error()); panic(err)
 	}
 
 	log.Info("PostgreSQL connected successfully")
+	Psql = db
 }
 

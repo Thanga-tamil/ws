@@ -32,7 +32,7 @@ func Init(logPath string) {
 	core := zapcore.NewCore(
 		zapcore.NewConsoleEncoder(encoderConfig),
 		zapcore.NewMultiWriteSyncer(zapcore.AddSync(file), zapcore.AddSync(os.Stdout)),
-		zap.InfoLevel,
+		zap.DebugLevel,
 	)
 
 	logger := zap.New(core)

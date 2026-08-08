@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"github.com/gorilla/websocket"
 
-	"ws/session"
 	"ws/internal/config"
 	"ws/internal/service"
 	log "ws/internal/utils"
@@ -22,6 +21,10 @@ var upgrader = websocket.Upgrader{
 }
 var ctx = context.Background()
 
+type pkt struct {
+	Role string  `json:"role"`
+}
+
 func App(){
 	log.Info("STARTING DEPEND SERVICES FOR GO WEBSOCKET")
 	config.NewRedis()
@@ -35,8 +38,7 @@ const(
 
 func Run(){
 	log.Info("STARTING WEBSOCKET HANDLER WITH ADDRESS: ", Addr)
-
-	done := make(chan string)
+done := make(chan string)
 	mux := http.NewServeMux(); handleWS(mux)
 
 	go func(arg string){
@@ -51,12 +53,6 @@ func Run(){
 	// block the service here
 	<-done
 }
-
-type Closer struct {
-	Type 	string `json:"type"`
-	UserId 	string `json:"id"`
-}
-
 
 func handleWS(mux *http.ServeMux){
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
@@ -74,38 +70,44 @@ func handleWS(mux *http.ServeMux){
 			// Read message from browser
 			_, msg, err := conn.ReadMessage()
 			if err != nil {
-				log.Error("damn r u the one? ", err.Error())
+				log.Debug("damn r u the one? ", err.Error())
 			}
-			if isClosing(conn, msg) { 
-				// close signal received from a connection
-				// stop the routine 
-				return 
-			} else if msgId, state := service.IsMessage(msg); state {
-				// send ack for every message packets
-				ack, err := json.Marshal(map[string]string{"messageId": msgId, "receipt": "ack"})
-				if err != nil {
-					log.Error(err.Error())
-				}
-				if err = conn.WriteMessage(websocket.TextMessage, []byte(ack)); err != nil {
-					log.Errorf("Err sending 'ack' to conn: %s .. %s\n", conn.RemoteAddr(), err.Error())
-				}
+
+			var pkt pkt
+			if err := json.Unmarshal(msg, &pkt); err != nil {
+				log.Error(err.Error())
 			}
-			log.Infof("%s client sent: %s\n", conn.RemoteAddr(), string(msg))
+			log.Debug("pkt type: ", pkt.Role)
+
+			processPkt(conn, pkt.Role, msg)
 		}
 	})
 }
 
-func isClosing(conn *websocket.Conn, msg []byte) bool{
-	var c Closer
-	err := json.Unmarshal(msg, &c)
 
-	if err != nil {
-		log.Error(err.Error()); return false
-	} else if c.Type == "close" {
-		conn.Close(); log.Infof("%s conn closed\n", conn.RemoteAddr())
-		delete(session.Session, c.UserId); return true
-	} else {
-		return false
+func processPkt(conn *websocket.Conn, role string, msg []byte){
+
+	switch role {
+	case "chat":
+		if msgId, state := service.IsMessage(msg); state {
+			// send ack for every message packets
+			ack, err := json.Marshal(map[string]string{"messageId": msgId, "receipt": "ack"})
+			if err != nil {
+				log.Error(err.Error())
+			}
+			if err = conn.WriteMessage(websocket.TextMessage, []byte(ack)); err != nil {
+				log.Errorf("Err sending 'ack' to conn: %s .. %s\n", conn.RemoteAddr(), err.Error())
+			}
+		}
+	case "normal":
+		log.Info("packet role normal is not hanlded yet")
+	case "close":
+		if service.IsClosing(conn, msg) { 
+			return; // stop the routine 
+		}
+	case "vcard":
+		service.SetProfile(conn, msg)
+	default:
+		log.Info("unknown packet role")
 	}
 }
-

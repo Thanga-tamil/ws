@@ -8,22 +8,20 @@ import (
 )
 
 var GoRedis *redis.Client
+var ctx = context.Background()
 
 func NewRedis() {
 	GoRedis = redis.NewClient(&redis.Options{
-		Addr:     "172.17.0.1:6379",
-		Password: "", // no password
+		Addr:     "localhost:6379", // 172.17.0.1
+		Password: "root", // no password
 		DB:       0,  // use default DB
 		Protocol: 2,
 	})
 
-	pong, err := GoRedis.Ping(context.Background()).Result()
+	pong, err := GoRedis.Ping(ctx).Result()
 	if err != nil {
 		panic(err.Error())
 	}
-	if pong == "PONG" {
-		panic("Unable to reach REDIS")
-	}
-
 	log.Info("Redis connected successfully")
+	log.Debug("PING -> ", pong)
 }

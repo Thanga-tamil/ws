@@ -1,25 +1,16 @@
 package service
 
 import (
-	"ws/session"
 	"encoding/json"
+	"ws/session"
 
+	"ws/internal/dispatch"
+	"ws/internal/repo"
+	"ws/internal/structs"
 	log "ws/internal/utils"
+
 	"github.com/gorilla/websocket"
 )
-
-type ReadMsg struct {
-	FromUserId  string `json:"FromUserId"`
-	ToUserId 	string `json:"toUser"`
-	Message 	string `json:"message"`
-	MsgId		string `json:"messageId"`
-}
-type WriteMsg struct {
-	FromUserId  string `json:"FromUserId"`
-	ToUserId 	string `json:"toUser"`
-	Message 	string `json:"message"`
-	MsgId		string `json:"messageId"`
-}
 
 func RouteAvailableSessionsToConn(conn *websocket.Conn, id string){
 	session.Mu.Lock()
@@ -53,24 +44,47 @@ func RouteAvailableSessionsToConn(conn *websocket.Conn, id string){
 
 func IsMessage(msg []byte) (string, bool) {
 
-	var m ReadMsg
+	var m structs.ReadMsg
 	if err := json.Unmarshal(msg, &m); err != nil {
-		log.Info("Err while Unmarshal: ", err.Error()); return "", false
+		log.Error("Err while Unmarshal: ", err.Error()); return "", false
 	}
-	log.Info("message pkt: ", m)
+	log.Debug("message pkt: ", m)
 
 	// Write message back to browser
-	data := WriteMsg{FromUserId: m.FromUserId, ToUserId: m.ToUserId, MsgId: m.MsgId, Message: m.Message}
+	data := &structs.WriteMsg{FromUserId: m.FromUserId, ToUserId: m.ToUserId, 
+				MsgId: m.MsgId, Message: m.Message, Role: "chat",}
 
-	buf, err := json.Marshal(data)
-	if err != nil {
-		log.Info("Err while Marshal: ", err.Error())
-	}
-	
-	if err := session.Session[m.ToUserId].WriteMessage(websocket.TextMessage, buf); err != nil {
-		log.Info("Err while s2c: ", err.Error())
-	}
+	repo.PersistMessage(data)
+
+	dispatch.Dispatch(data)
 
 	return m.MsgId, true
+}
+
+// close signal received from a connection
+func IsClosing(conn *websocket.Conn, msg []byte) bool{
+	var c structs.Closer
+	err := json.Unmarshal(msg, &c)
+
+	if err != nil {
+		log.Error(err.Error()); return false
+	} else if c.Type == "close" {
+		conn.Close(); log.Infof("%s conn closed\n", conn.RemoteAddr())
+		delete(session.Session, c.UserId); return true
+	} else {
+		return false
+	}
+}
+
+func SetProfile(conn *websocket.Conn, msg []byte){
+	var m structs.Vcard
+	if err := json.Unmarshal(msg, &m); err != nil {
+		log.Error(err.Error())
+	}
+	log.Debug("vcard pkt: ", m)
+
+	vcard := &structs.Vcard{UserId: m.UserId, NickName: m.NickName}
+
+	repo.SaveVcard(vcard)
 }
 
