@@ -1,7 +1,6 @@
 package service
 
 import (
-	"fmt"
 	"ws/session"
 	"encoding/json"
 
@@ -27,8 +26,16 @@ func RouteAvailableSessionsToConn(conn *websocket.Conn, id string){
 	session.Session[id] = conn
 
 	keys := make([]string, 0, len(session.Session))
-	for k := range session.Session {
+	for k, v := range session.Session {
 		keys = append(keys, k)
+
+		val, err := json.Marshal([]string{id})
+		if err != nil {
+			panic("Err while Marshal: " + err.Error()) 
+		}
+		if err := v.WriteMessage(websocket.TextMessage, val); err != nil {
+			log.Infof("Err while writing new conn availability to existing: %s\n", err.Error())
+		}
 	}
 	session.Mu.Unlock()
 
@@ -38,11 +45,9 @@ func RouteAvailableSessionsToConn(conn *websocket.Conn, id string){
 	}
 
 	buf := []byte(data)
-
-	session.Session[id] = conn
 	// Write message back to browser
 	if err = conn.WriteMessage(websocket.TextMessage, buf); err != nil {
-		fmt.Printf("Err while streaming to client: %s\n", err.Error())
+		log.Infof("Err while streaming to client: %s\n", err.Error())
 	}
 }
 

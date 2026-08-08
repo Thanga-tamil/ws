@@ -1,7 +1,6 @@
 package app
 
 import (
-	"fmt"
 	"context"
 	"net/http"
 	"encoding/json"
@@ -64,7 +63,7 @@ func handleWS(mux *http.ServeMux){
 		conn, err := upgrader.Upgrade(w, r, nil)
 
 		if err != nil {
-			panic(fmt.Errorf("Error while upgrading http to websocket: %s", err.Error())) 
+			panic("Error while upgrading http to websocket: %s" + err.Error())
 		}
 
 		log.Info("new conn: ", conn.RemoteAddr())
@@ -75,7 +74,7 @@ func handleWS(mux *http.ServeMux){
 			// Read message from browser
 			_, msg, err := conn.ReadMessage()
 			if err != nil {
-				log.Info("damn r u the one? ", err.Error())
+				log.Error("damn r u the one? ", err.Error())
 			}
 			if isClosing(conn, msg) { 
 				// close signal received from a connection
@@ -85,15 +84,13 @@ func handleWS(mux *http.ServeMux){
 				// send ack for every message packets
 				ack, err := json.Marshal(map[string]string{"messageId": msgId, "receipt": "ack"})
 				if err != nil {
-					fmt.Printf("Err while Marshal: %s\n", err.Error())
+					log.Error(err.Error())
 				}
 				if err = conn.WriteMessage(websocket.TextMessage, []byte(ack)); err != nil {
-					fmt.Printf("Err sending 'ack' to conn: %s .. %s\n", conn.RemoteAddr(), err.Error())
+					log.Errorf("Err sending 'ack' to conn: %s .. %s\n", conn.RemoteAddr(), err.Error())
 				}
-
 			}
-
-			fmt.Printf("%s client sent: %s\n", conn.RemoteAddr(), string(msg))
+			log.Infof("%s client sent: %s\n", conn.RemoteAddr(), string(msg))
 		}
 	})
 }
@@ -103,9 +100,9 @@ func isClosing(conn *websocket.Conn, msg []byte) bool{
 	err := json.Unmarshal(msg, &c)
 
 	if err != nil {
-		log.Info("Err while Unmarshal: ", err.Error()); return false
+		log.Error(err.Error()); return false
 	} else if c.Type == "close" {
-		conn.Close(); fmt.Printf("%s conn closed\n", conn.RemoteAddr())
+		conn.Close(); log.Infof("%s conn closed\n", conn.RemoteAddr())
 		delete(session.Session, c.UserId); return true
 	} else {
 		return false

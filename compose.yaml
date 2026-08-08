@@ -2,5 +2,6 @@ services:
   web:
     build: .
     ports:
-      - "7777:9090"
-
+      - "8080:8080"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
