@@ -22,8 +22,9 @@ func PersistMessage(pkt *structs.WriteMsg){
 
 func SaveVcard(v *structs.Vcard){
 	sqlStatement := `
-	insert into (user_id, nickname, created_at, is_deleted) 
-	VALUES ($1, $2, $3, $4)`
+		insert into vcard (user_id, nickname, created_at, is_deleted) 
+		VALUES ($1, $2, $3, $4) ON CONFLICT (user_id) 
+		DO UPDATE SET nickname = EXCLUDED.nickname, updated_at = now();`
 
 	_, err := config.Psql.Exec(sqlStatement, v.UserId, v.NickName, time.Now(), false)
 	if err != nil {
