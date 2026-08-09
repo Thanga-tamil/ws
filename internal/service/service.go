@@ -1,14 +1,15 @@
 package service
 
 import (
+	"encoding/json"
 	"ws/session"
+
 	"ws/internal/dispatch"
 	"ws/internal/repo"
 	"ws/internal/structs"
 	log "ws/internal/utils"
 
 	"github.com/gorilla/websocket"
-	"github.com/vmihailenco/msgpack/v5"
 )
 
 func RouteAvailableSessionsToConn(conn *websocket.Conn, id string){
@@ -19,7 +20,7 @@ func RouteAvailableSessionsToConn(conn *websocket.Conn, id string){
 	for k, v := range session.Session {
 		keys = append(keys, k)
 
-		val, err := msgpack.Marshal([]string{id})
+		val, err := json.Marshal([]string{id})
 		if err != nil {
 			panic("Err while Marshal: " + err.Error()) 
 		}
@@ -29,7 +30,7 @@ func RouteAvailableSessionsToConn(conn *websocket.Conn, id string){
 	}
 	session.Mu.Unlock()
 
-	data, err := msgpack.Marshal(keys)
+	data, err := json.Marshal(keys)
 	if err != nil {
 		panic("Err while Marshal: " + err.Error()) 
 	}
@@ -44,7 +45,7 @@ func RouteAvailableSessionsToConn(conn *websocket.Conn, id string){
 func IsMessage(msg *[]byte) (string, bool) {
 
 	var m structs.ReadMsg
-	if err := msgpack.Unmarshal(*msg, &m); err != nil {
+	if err := json.Unmarshal(*msg, &m); err != nil {
 		log.Error("Err while Unmarshal: ", err.Error()); return "", false
 	}
 	log.Debug("message packet: ", m)
@@ -63,7 +64,7 @@ func IsMessage(msg *[]byte) (string, bool) {
 // close signal received from a connection
 func IsClosing(conn *websocket.Conn, msg *[]byte) bool{
 	var c structs.Closer
-	err := msgpack.Unmarshal(*msg, &c)
+	err := json.Unmarshal(*msg, &c)
 
 	if err != nil {
 		log.Error(err.Error()); return false
@@ -78,7 +79,7 @@ func IsClosing(conn *websocket.Conn, msg *[]byte) bool{
 func SetProfile(conn *websocket.Conn, msg *[]byte){
 	var m structs.Vcard
 
-	if err := msgpack.Unmarshal(*msg, &m); err != nil {
+	if err := json.Unmarshal(*msg, &m); err != nil {
 		log.Error(err.Error())
 	}
 	log.Debug("vcard pkt: ", m)

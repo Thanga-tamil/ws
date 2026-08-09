@@ -1,7 +1,7 @@
 package dispatch
 
 import (
-	"github.com/vmihailenco/msgpack/v5"
+	"encoding/json"
 	"ws/internal/structs"
 	log "ws/internal/utils"
 	"ws/session"
@@ -10,7 +10,7 @@ import (
 )
 
 func Dispatch(data *structs.WriteMsg){
-	buf, err := msgpack.Marshal(data)
+	buf, err := json.Marshal(data)
 	if err != nil {
 		log.Info("Err while Marshal: ", err.Error())
 	}
