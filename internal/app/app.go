@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"time"
 
 	"github.com/gorilla/websocket"
 
@@ -68,6 +69,13 @@ func handleWS(mux *http.ServeMux){
 		log.Info("new conn: ", conn.RemoteAddr())
 
 		service.RouteAvailableSessionsToConn(conn, r.URL.Query().Get("userId"))
+
+		conn.SetReadDeadline(time.Now().Add(time.Second*3))
+		conn.SetPongHandler(func(string) error {
+			conn.SetReadDeadline(time.Now().Add(time.Second*3))
+			return nil
+		})
+		go service.SendPing(conn)
 
 		for {
 			// Read message from browser
