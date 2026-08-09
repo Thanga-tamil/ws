@@ -13,10 +13,6 @@ type WriteMsg struct {
 	Message 	string `json:"message"`
 	MsgId		string `json:"messageId"`
 }
-type Closer struct {
-	Type 	string `json:"type"`
-	UserId 	string `json:"id"`
-}
 type Vcard struct {
 	UserId 		string `json:"userId"`
 	NickName 	string `json:"nickname"`

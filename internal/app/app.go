@@ -2,14 +2,16 @@ package app
 
 import (
 	"context"
-	"net/http"
 	"encoding/json"
+	"net/http"
+
 	"github.com/gorilla/websocket"
 
 	"ws/internal/config"
+	cors "ws/internal/middleware"
 	"ws/internal/service"
 	log "ws/internal/utils"
-	cors "ws/internal/middleware"
+	"ws/session"
 )
 
 var upgrader = websocket.Upgrader{
@@ -23,6 +25,7 @@ var ctx = context.Background()
 
 type pkt struct {
 	Role string  `json:"role"`
+	Id 	 string  `json:"id"`
 }
 
 func App(){
@@ -71,21 +74,32 @@ func handleWS(mux *http.ServeMux){
 			_, msg, err := conn.ReadMessage()
 			if err != nil {
 				log.Debug("damn r u the one? ", err.Error())
+				return
 			}
 
 			var pkt pkt
 			if err := json.Unmarshal(msg, &pkt); err != nil {
 				log.Error(err.Error())
 			}
+			log.Infof("pkt: %s", string(msg))
+
 			log.Debug("pkt type: ", pkt.Role)
+			if pkt.Role == "close" {
+				conn.Close()
+				delete(session.Session, pkt.Id)
+				log.Infof("%s conn closed", conn.RemoteAddr())
+				return; // stop the routine
+			}
 
 			processPkt(conn, pkt.Role, &msg)
 		}
 	})
 }
 
-func processPkt(conn *websocket.Conn, role string, msg *[]byte){
+func processPkt(conn *websocket.Conn, role string, msg *[]byte) {
 	switch role {
+	case "vcard":
+		service.SetProfile(conn, msg)
 	case "chat":
 		if msgId, state := service.IsMessage(msg); state {
 			// send ack for every message packets
@@ -99,12 +113,6 @@ func processPkt(conn *websocket.Conn, role string, msg *[]byte){
 		}
 	case "normal":
 		log.Info("packet role normal is not hanlded yet")
-	case "close":
-		if service.IsClosing(conn, msg) { 
-			return; // stop the routine 
-		}
-	case "vcard":
-		service.SetProfile(conn, msg)
 	default:
 		log.Info("unknown packet role")
 	}

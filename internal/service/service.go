@@ -61,21 +61,6 @@ func IsMessage(msg *[]byte) (string, bool) {
 	return m.MsgId, true
 }
 
-// close signal received from a connection
-func IsClosing(conn *websocket.Conn, msg *[]byte) bool{
-	var c structs.Closer
-	err := json.Unmarshal(*msg, &c)
-
-	if err != nil {
-		log.Error(err.Error()); return false
-	} else if c.Type == "close" {
-		conn.Close(); log.Infof("%s conn closed\n", conn.RemoteAddr())
-		delete(session.Session, c.UserId); return true
-	} else {
-		return false
-	}
-}
-
 func SetProfile(conn *websocket.Conn, msg *[]byte){
 	var m structs.Vcard
 
