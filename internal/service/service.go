@@ -42,13 +42,13 @@ func RouteAvailableSessionsToConn(conn *websocket.Conn, id string){
 	}
 }
 
-func IsMessage(msg []byte) (string, bool) {
+func IsMessage(msg *[]byte) (string, bool) {
 
 	var m structs.ReadMsg
-	if err := json.Unmarshal(msg, &m); err != nil {
+	if err := json.Unmarshal(*msg, &m); err != nil {
 		log.Error("Err while Unmarshal: ", err.Error()); return "", false
 	}
-	log.Debug("message pkt: ", m)
+	log.Debug("message packet: ", m)
 
 	// Write message back to browser
 	data := &structs.WriteMsg{FromUserId: m.FromUserId, ToUserId: m.ToUserId, 
@@ -62,9 +62,9 @@ func IsMessage(msg []byte) (string, bool) {
 }
 
 // close signal received from a connection
-func IsClosing(conn *websocket.Conn, msg []byte) bool{
+func IsClosing(conn *websocket.Conn, msg *[]byte) bool{
 	var c structs.Closer
-	err := json.Unmarshal(msg, &c)
+	err := json.Unmarshal(*msg, &c)
 
 	if err != nil {
 		log.Error(err.Error()); return false
@@ -76,15 +76,14 @@ func IsClosing(conn *websocket.Conn, msg []byte) bool{
 	}
 }
 
-func SetProfile(conn *websocket.Conn, msg []byte){
+func SetProfile(conn *websocket.Conn, msg *[]byte){
 	var m structs.Vcard
-	if err := json.Unmarshal(msg, &m); err != nil {
+
+	if err := json.Unmarshal(*msg, &m); err != nil {
 		log.Error(err.Error())
 	}
 	log.Debug("vcard pkt: ", m)
 
-	vcard := &structs.Vcard{UserId: m.UserId, NickName: m.NickName}
-
-	repo.SaveVcard(vcard)
+	repo.SaveVcard(&m)
 }
 

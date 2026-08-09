@@ -38,7 +38,7 @@ const(
 
 func Run(){
 	log.Info("STARTING WEBSOCKET HANDLER WITH ADDRESS: ", Addr)
-done := make(chan string)
+	done := make(chan string)
 	mux := http.NewServeMux(); handleWS(mux)
 
 	go func(arg string){
@@ -47,7 +47,7 @@ done := make(chan string)
 			panic("Err while listen: " + err.Error()) 
 		} 
 	}("WEBSOCKET STARTED")
-	
+
 	log.Info(<-done)
 
 	// block the service here
@@ -79,14 +79,12 @@ func handleWS(mux *http.ServeMux){
 			}
 			log.Debug("pkt type: ", pkt.Role)
 
-			processPkt(conn, pkt.Role, msg)
+			processPkt(conn, pkt.Role, &msg)
 		}
 	})
 }
 
-
-func processPkt(conn *websocket.Conn, role string, msg []byte){
-
+func processPkt(conn *websocket.Conn, role string, msg *[]byte){
 	switch role {
 	case "chat":
 		if msgId, state := service.IsMessage(msg); state {
