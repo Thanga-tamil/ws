@@ -3,7 +3,7 @@ package app
 import (
 	"context"
 	"net/http"
-	"encoding/json"
+	"github.com/vmihailenco/msgpack/v5"
 	"github.com/gorilla/websocket"
 
 	"ws/internal/config"
@@ -21,7 +21,7 @@ var upgrader = websocket.Upgrader{
 }
 var ctx = context.Background()
 
-type pkt struct {
+type packet struct {
 	Role string  `json:"role"`
 }
 
@@ -73,8 +73,8 @@ func handleWS(mux *http.ServeMux){
 				log.Debug("damn r u the one? ", err.Error())
 			}
 
-			var pkt pkt
-			if err := json.Unmarshal(msg, &pkt); err != nil {
+			var pkt packet
+			if err := msgpack.Unmarshal(msg, &pkt); err != nil {
 				log.Error(err.Error())
 			}
 			log.Debug("pkt type: ", pkt.Role)
@@ -89,7 +89,7 @@ func processPkt(conn *websocket.Conn, role string, msg *[]byte){
 	case "chat":
 		if msgId, state := service.IsMessage(msg); state {
 			// send ack for every message packets
-			ack, err := json.Marshal(map[string]string{"messageId": msgId, "receipt": "ack"})
+			ack, err := msgpack.Marshal(map[string]string{"messageId": msgId, "receipt": "ack"})
 			if err != nil {
 				log.Error(err.Error())
 			}
