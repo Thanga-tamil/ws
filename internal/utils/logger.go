@@ -41,11 +41,11 @@ func Init(logPath string) {
 
 
 func Info(args ...interface{}) {
-	Log.Info(append([]interface{}{"ℹ️ "}, args...)...)
+	Log.Info(append([]interface{}{"✅ "}, args...)...)
 }
 
 func Infof(template string, args ...interface{}) {
-	Log.Infof("ℹ️ "+template, args...)
+	Log.Infof("✅ "+template, args...)
 }
 
 func Error(args ...interface{}) {
