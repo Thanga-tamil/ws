@@ -1,28 +1,35 @@
 package app
 
 import (
-	"context"
-	"encoding/json"
-	"net/http"
 	"time"
-
-	"github.com/gorilla/websocket"
-
+	"context"
+	"net/http"
+	"ws/session"
+	"encoding/json"
+	"ws/internal/utils"
 	"ws/internal/config"
 	"ws/internal/service"
-	"ws/internal/utils"
 	cors "ws/internal/middleware"
 	log "ws/internal/logger"
-	"ws/session"
+	"github.com/gorilla/websocket"
+)
+
+const (
+	INIT_DEPEND_SERVICES = "STARTING DEPEND SERVICES FOR GO WEBSOCKET"
+	DEPEND_SERVICES_STARTED = "ALL DEPENDED SERVICES STARTED/CONNECTED SUCCESSFULLY"
+	START_WS = "STARTING WEBSOCKET HANDLER WITH ADDRESS: "
+	WS_STARTED = "WEBSOCKET STARTED"
 )
 
 var ctx = context.Background()
 
 func App(){
-	log.Info("STARTING DEPEND SERVICES FOR GO WEBSOCKET")
+	log.Info(INIT_DEPEND_SERVICES)
+
 	config.NewRedis()
 	config.NewPostgreSql()
-	log.Info("ALL DEPENDED SERVICES STARTED/CONNECTED SUCCESSFULLY")
+
+	log.Info(DEPEND_SERVICES_STARTED)
 }
 
 const(
@@ -30,7 +37,7 @@ const(
 )
 
 func Run(){
-	log.Info("STARTING WEBSOCKET HANDLER WITH ADDRESS: ", Addr)
+	log.Info(START_WS, Addr)
 	done := make(chan string)
 	mux := http.NewServeMux(); handleWS(mux)
 
@@ -39,7 +46,7 @@ func Run(){
 		if err := http.ListenAndServe(Addr, cors.Cors(mux)); err != nil {
 			panic("Err while listen: " + err.Error()) 
 		} 
-	}("WEBSOCKET STARTED")
+	}(WS_STARTED)
 
 	log.Info(<-done)
 
@@ -101,7 +108,7 @@ func processPkt(conn *websocket.Conn, role string, msg *[]byte) {
 	case "vcard":
 		service.SetProfile(conn, msg)
 	case "chat":
-		if msgId, state := service.IsMessage(msg); state {
+		if msgId, state := service.SendMessage(msg); state {
 			// send ack for every message packets
 			ack, err := json.Marshal(map[string]string{"messageId": msgId, "receipt": "ack"})
 			if err != nil {
