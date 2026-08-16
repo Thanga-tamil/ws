@@ -2,14 +2,14 @@ package dispatch
 
 import (
 	"encoding/json"
-	"ws/internal/structs"
-	log "ws/internal/utils"
-	"ws/session"
-
 	"github.com/gorilla/websocket"
+
+	"ws/session"
+	"ws/internal/utils"
+	log "ws/internal/logger"
 )
 
-func Dispatch(data *structs.WriteMsg){
+func Dispatch(data *utils.WriteMsg){
 	buf, err := json.Marshal(data)
 	if err != nil {
 		log.Info("Err while Marshal: ", err.Error())

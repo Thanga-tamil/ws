@@ -3,7 +3,7 @@ package main
 import (
 	"net/http"
 	"ws/internal/app"
-	log "ws/internal/utils"
+	log "ws/internal/logger"
 
 	"github.com/vmihailenco/msgpack"
 )

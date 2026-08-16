@@ -2,8 +2,7 @@ package config
 
 import (
 	"context"
-	log "ws/internal/utils"
-
+	log "ws/internal/logger"
 	"github.com/redis/go-redis/v9"
 )
 

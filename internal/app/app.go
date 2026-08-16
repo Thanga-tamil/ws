@@ -9,25 +9,14 @@ import (
 	"github.com/gorilla/websocket"
 
 	"ws/internal/config"
-	cors "ws/internal/middleware"
 	"ws/internal/service"
-	log "ws/internal/utils"
+	"ws/internal/utils"
+	cors "ws/internal/middleware"
+	log "ws/internal/logger"
 	"ws/session"
 )
 
-var upgrader = websocket.Upgrader{
-	ReadBufferSize:  1024,
-	WriteBufferSize: 1024,
-	CheckOrigin: func(r *http.Request) bool {
-		return true
-	},
-}
 var ctx = context.Background()
-
-type pkt struct {
-	Role string  `json:"role"`
-	Id 	 string  `json:"id"`
-}
 
 func App(){
 	log.Info("STARTING DEPEND SERVICES FOR GO WEBSOCKET")
@@ -60,7 +49,7 @@ func Run(){
 
 func handleWS(mux *http.ServeMux){
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
-		conn, err := upgrader.Upgrade(w, r, nil)
+		conn, err := utils.Upgrader.Upgrade(w, r, nil)
 
 		if err != nil {
 			panic("Error while upgrading http to websocket: %s" + err.Error())
@@ -70,9 +59,12 @@ func handleWS(mux *http.ServeMux){
 
 		service.RouteAvailableSessionsToConn(conn, r.URL.Query().Get("userId"))
 
-		conn.SetReadDeadline(time.Now().Add(time.Second*3))
+		defer conn.Close()
+		defer log.Info("defer execution")
+
+		conn.SetReadDeadline(time.Now().Add(utils.PongWait))
 		conn.SetPongHandler(func(string) error {
-			conn.SetReadDeadline(time.Now().Add(time.Second*3))
+			conn.SetReadDeadline(time.Now().Add(utils.PongWait))
 			return nil
 		})
 		go service.SendPing(conn)
@@ -82,10 +74,10 @@ func handleWS(mux *http.ServeMux){
 			_, msg, err := conn.ReadMessage()
 			if err != nil {
 				log.Debug("damn r u the one? ", err.Error())
-				return
+				break
 			}
 
-			var pkt pkt
+			var pkt utils.Pkt
 			if err := json.Unmarshal(msg, &pkt); err != nil {
 				log.Error(err.Error())
 			}

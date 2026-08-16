@@ -5,9 +5,9 @@ import (
 	"ws/session"
 
 	"ws/internal/dispatch"
+	log "ws/internal/logger"
 	"ws/internal/repo"
-	"ws/internal/structs"
-	log "ws/internal/utils"
+	"ws/internal/utils"
 
 	"github.com/gorilla/websocket"
 )
@@ -44,14 +44,14 @@ func RouteAvailableSessionsToConn(conn *websocket.Conn, id string){
 
 func IsMessage(msg *[]byte) (string, bool) {
 
-	var m structs.ReadMsg
+	var m utils.ReadMsg
 	if err := json.Unmarshal(*msg, &m); err != nil {
 		log.Error("Err while Unmarshal: ", err.Error()); return "", false
 	}
 	log.Debug("message packet: ", m)
 
 	// Write message back to browser
-	data := &structs.WriteMsg{FromUserId: m.FromUserId, ToUserId: m.ToUserId, 
+	data := &utils.WriteMsg{FromUserId: m.FromUserId, ToUserId: m.ToUserId, 
 				MsgId: m.MsgId, Message: m.Message, Role: "chat",}
 
 	repo.PersistMessage(data)
@@ -62,7 +62,7 @@ func IsMessage(msg *[]byte) (string, bool) {
 }
 
 func SetProfile(conn *websocket.Conn, msg *[]byte){
-	var m structs.Vcard
+	var m utils.Vcard
 
 	if err := json.Unmarshal(*msg, &m); err != nil {
 		log.Error(err.Error())

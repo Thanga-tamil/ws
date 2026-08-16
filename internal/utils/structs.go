@@ -1,5 +1,9 @@
-package structs
+package utils
 
+type Pkt struct {
+	Role string  `json:"role"`
+	Id 	 string  `json:"id"`
+}
 type ReadMsg struct {
 	FromUserId  string `json:"FromUserId"`
 	ToUserId 	string `json:"toUser"`
