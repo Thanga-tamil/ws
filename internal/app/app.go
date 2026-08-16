@@ -56,44 +56,36 @@ func Run(){
 
 func handleWS(mux *http.ServeMux){
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
-		conn, err := utils.Upgrader.Upgrade(w, r, nil)
 
+		conn, err := utils.Upgrader.Upgrade(w, r, nil)
 		if err != nil {
 			panic("Error while upgrading http to websocket: %s" + err.Error())
 		}
-
 		log.Info("new conn: ", conn.RemoteAddr())
+
+		defer conn.Close()
 
 		service.RouteAvailableSessionsToConn(conn, r.URL.Query().Get("userId"))
 
-		defer conn.Close()
-		defer log.Info("defer execution")
-
-		conn.SetReadDeadline(time.Now().Add(utils.PongWait))
-		conn.SetPongHandler(func(string) error {
-			conn.SetReadDeadline(time.Now().Add(utils.PongWait))
-			return nil
-		})
-		go service.SendPing(conn)
+		startPingPong(conn)
 
 		for {
-			// Read message from browser
+			// Read message from client
 			_, msg, err := conn.ReadMessage()
 			if err != nil {
-				log.Debug("damn r u the one? ", err.Error())
-				break
+				log.Debug("damn r u the one? ", err.Error()); break
 			}
 
 			var pkt utils.Pkt
 			if err := json.Unmarshal(msg, &pkt); err != nil {
 				log.Error(err.Error())
 			}
-			log.Infof("pkt: %s", string(msg))
 
+			log.Infof("pkt: %s", string(msg))
 			log.Debug("pkt type: ", pkt.Role)
+
 			if pkt.Role == "close" {
-				conn.Close()
-				delete(session.Session, pkt.Id)
+				conn.Close(); delete(session.Session, pkt.Id)
 				log.Infof("%s conn closed", conn.RemoteAddr())
 				return; // stop the routine
 			}
@@ -109,12 +101,12 @@ func processPkt(conn *websocket.Conn, role string, msg *[]byte) {
 		service.SetProfile(conn, msg)
 	case "chat":
 		if msgId, state := service.SendMessage(msg); state {
-			// send ack for every message packets
+			// send acknowledgement
 			ack, err := json.Marshal(map[string]string{"messageId": msgId, "receipt": "ack"})
 			if err != nil {
 				log.Error(err.Error())
 			}
-			if err = conn.WriteMessage(websocket.TextMessage, []byte(ack)); err != nil {
+			if err := conn.WriteMessage(websocket.TextMessage, []byte(ack)); err != nil {
 				log.Errorf("Err sending 'ack' to conn: %s .. %s\n", conn.RemoteAddr(), err.Error())
 			}
 		}
@@ -123,4 +115,15 @@ func processPkt(conn *websocket.Conn, role string, msg *[]byte) {
 	default:
 		log.Info("unknown packet role")
 	}
+}
+
+func startPingPong(conn *websocket.Conn) {
+	conn.SetReadDeadline(time.Now().Add(utils.PongWait))
+
+	conn.SetPongHandler(func(string) error {
+		conn.SetReadDeadline(time.Now().Add(utils.PongWait))
+		return nil
+	})
+
+	go service.SendPing(conn)
 }
