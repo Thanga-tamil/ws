@@ -9,27 +9,21 @@ import (
 	"ws/internal/utils"
 	"ws/internal/config"
 	"ws/internal/service"
-	cors "ws/internal/middleware"
 	log "ws/internal/logger"
+	cors "ws/internal/middleware"
 	"github.com/gorilla/websocket"
-)
-
-const (
-	INIT_DEPEND_SERVICES = "STARTING DEPEND SERVICES FOR GO WEBSOCKET"
-	DEPEND_SERVICES_STARTED = "ALL DEPENDED SERVICES STARTED/CONNECTED SUCCESSFULLY"
-	START_WS = "STARTING WEBSOCKET HANDLER WITH ADDRESS: "
-	WS_STARTED = "WEBSOCKET STARTED"
 )
 
 var ctx = context.Background()
 
 func App(){
-	log.Info(INIT_DEPEND_SERVICES)
+	log.Info(utils.INIT_DEPEND_SERVICES)
 
 	config.NewRedis()
-	config.NewPostgreSql()
 
-	log.Info(DEPEND_SERVICES_STARTED)
+	config.NewMysqlConnection()
+
+	log.Info(utils.DEPEND_SERVICES_STARTED)
 }
 
 const(
@@ -37,7 +31,7 @@ const(
 )
 
 func Run(){
-	log.Info(START_WS, Addr)
+	log.Info(utils.START_WS, Addr)
 	done := make(chan string)
 	mux := http.NewServeMux(); handleWS(mux)
 
@@ -46,7 +40,7 @@ func Run(){
 		if err := http.ListenAndServe(Addr, cors.Cors(mux)); err != nil {
 			panic("Err while listen: " + err.Error()) 
 		} 
-	}(WS_STARTED)
+	}(utils.WS_STARTED)
 
 	log.Info(<-done)
 
@@ -97,7 +91,7 @@ func handleWS(mux *http.ServeMux){
 
 func processPkt(conn *websocket.Conn, role string, msg *[]byte) {
 	switch role {
-	case "vcard":
+	case "profile":
 		service.SetProfile(conn, msg)
 	case "chat":
 		if msgId, state := service.SendMessage(msg); state {

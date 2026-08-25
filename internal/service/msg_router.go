@@ -1,12 +1,13 @@
 package service
 
 import (
-	"ws/session"
 	"encoding/json"
-	"ws/internal/repo"
-	"ws/internal/utils"
 	"ws/internal/dispatch"
 	log "ws/internal/logger"
+	"ws/internal/repo"
+	"ws/internal/utils"
+	"ws/session"
+
 	"github.com/gorilla/websocket"
 )
 
@@ -67,11 +68,11 @@ func SendMessage(msg *[]byte) (string, bool) {
 }
 
 func SetProfile(conn *websocket.Conn, msg *[]byte) {
-	var m utils.Vcard
+	var m utils.Users
 	if err := json.Unmarshal(*msg, &m); err != nil {
 		log.Error(err.Error())
 	}
-	log.Debug("vcard pkt: ", m)
+	log.Debug("User profile packet: ", m)
 	repo.SaveVcard(&m)
 }
 

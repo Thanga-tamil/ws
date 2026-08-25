@@ -17,7 +17,8 @@ type WriteMsg struct {
 	Message 	string `json:"message"`
 	MsgId		string `json:"messageId"`
 }
-type Vcard struct {
+type Users struct {
 	UserId 		string `json:"userId"`
-	NickName 	string `json:"nickname"`
+	EmailId 	string `json:"email_id"`
+	Nickname 	string `json:"nickname"`
 }

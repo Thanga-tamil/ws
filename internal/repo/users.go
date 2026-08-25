@@ -1,20 +1,15 @@
 package repo
 
 import (
-	"time"
 	"ws/internal/utils"
 	"ws/internal/config"
+	"gorm.io/gorm/clause"
 	log "ws/internal/logger"
 )
 
-func SaveVcard(v *utils.Vcard){
-	sqlStatement := `
-		INSERT INTO vcard (user_id, nickname, created_at, is_deleted) 
-		VALUES ($1, $2, $3, $4) ON CONFLICT (user_id) 
-		DO UPDATE SET nickname = EXCLUDED.nickname, updated_at = now();`
-
-	if err := config.Psql.Exec(sqlStatement, v.UserId, v.NickName, time.Now(), false).Error; err != nil {
-		log.Error("Err while saving user profile in database: ", err.Error())
+func SaveVcard(v *utils.Users){
+	if err := config.DB.Clauses(clause.OnConflict{ UpdateAll: true }).Create(v).Error; err != nil {
+		log.Error("Err while creating new user entity in db:", err.Error())
 	}
-	log.Info("Vcard saved successfully")
+	log.Info("User profile saved sccessfully")
 }
